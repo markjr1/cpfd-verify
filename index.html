@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>CPFD Credential Verification</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #1B2A4A;
+      --crimson: #CC2222;
+      --gold:    #8B6914;
+      --gold-bg: #FDF6E3;
+      --green:   #1A6B3A;
+      --green-bg:#EAF7EE;
+      --red:     #CC2222;
+      --red-bg:  #FEF0F0;
+      --gray:    #6B7280;
+      --border:  #DDE0EA;
+      --white:   #FFFFFF;
+      --bg:      #F4F6FA;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────────────────── */
+    .site-header {
+      background: var(--navy);
+      padding: 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    }
+    .site-header-inner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .header-seal {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+    }
+    .header-text h1 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #FFFFFF;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+    .header-text p {
+      font-size: 10px;
+      color: #8090B0;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+    .header-accent {
+      height: 3px;
+      background: var(--crimson);
+    }
+
+    /* ── MAIN CONTAINER ─────────────────────────────────────────────── */
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+
+    /* ── LOADING ────────────────────────────────────────────────────── */
+    .loading {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--gray);
+    }
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--navy);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESULT CARD ────────────────────────────────────────────────── */
+    .result-card {
+      background: var(--white);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(27,42,74,0.10);
+      border: 1px solid var(--border);
+    }
+
+    /* Status banner */
+    .status-banner {
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .status-banner.active   { background: var(--green-bg); border-bottom: 2px solid var(--green); }
+    .status-banner.inactive { background: var(--red-bg);   border-bottom: 2px solid var(--red); }
+    .status-banner.retired  { background: var(--gold-bg);  border-bottom: 2px solid var(--gold); }
+    .status-banner.expired  { background: #FFF8EC;         border-bottom: 2px solid #D97706; }
+    .status-banner.notfound { background: #F9FAFB;         border-bottom: 2px solid var(--border); }
+
+    .status-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .active   .status-icon { background: var(--green); }
+    .inactive .status-icon { background: var(--red); }
+    .retired  .status-icon { background: var(--gold); }
+    .expired  .status-icon { background: #D97706; }
+    .notfound .status-icon { background: var(--border); }
+
+    .status-text .label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--gray);
+    }
+    .status-text .value {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+    .active   .status-text .value { color: var(--green); }
+    .inactive .status-text .value { color: var(--red); }
+    .retired  .status-text .value { color: var(--gold); }
+    .expired  .status-text .value { color: #D97706; }
+    .notfound .status-text .value { color: var(--gray); }
+
+    /* Member info */
+    .member-info {
+      padding: 20px;
+    }
+
+    .member-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .member-photo {
+      width: 72px;
+      height: 90px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+      background: var(--bg);
+    }
+
+    .member-name-block { flex: 1; }
+    .member-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.1;
+    }
+    .member-rank {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--crimson);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .member-dept {
+      font-size: 11px;
+      color: var(--gray);
+      margin-top: 4px;
+    }
+
+    /* Data grid */
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .data-item { }
+    .data-item .label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--gray);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .data-item .value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--navy);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .data-item .value.mono {
+      font-family: "SF Mono", "Consolas", monospace;
+      font-size: 13px;
+    }
+    .data-item .value.expired-date { color: var(--red); }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0;
+    }
+
+    /* Not found / error */
+    .not-found-body {
+      padding: 20px;
+    }
+    .not-found-body p {
+      font-size: 14px;
+      color: var(--gray);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .contact-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-top: 8px;
+    }
+    .contact-box .contact-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--gray);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+    .contact-box a {
+      display: block;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy);
+      text-decoration: none;
+      letter-spacing: 0.5px;
+    }
+    .contact-box .contact-sub {
+      font-size: 11px;
+      color: var(--gray);
+      margin-top: 2px;
+    }
+
+    /* Footer */
+    .verify-footer {
+      margin-top: 20px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .verify-footer .seal-small {
+      width: 20px;
+      height: 20px;
+      opacity: 0.4;
+    }
+    .verify-footer p {
+      font-size: 10px;
+      color: var(--gray);
+      line-height: 1.4;
+    }
+
+    /* Card ID chip at bottom */
+    .card-id-chip {
+      margin: 0 20px 16px;
+      padding: 8px 12px;
+      background: var(--bg);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-id-chip .label {
+      font-size: 10px;
+      color: var(--gray);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 600;
+    }
+    .card-id-chip .value {
+      font-family: "SF Mono", "Consolas", monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="site-header-inner">
+    <svg class="header-seal" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="19" cy="19" r="18" stroke="#8090B0" stroke-width="1.5" fill="none"/>
+      <circle cx="19" cy="19" r="14" stroke="#8090B0" stroke-width="0.75" fill="none"/>
+      <text x="19" y="16" text-anchor="middle" fill="#FFFFFF" font-size="4.5" font-family="Arial" font-weight="bold" letter-spacing="0.3">CROWN POINT</text>
+      <text x="19" y="21" text-anchor="middle" fill="#CC2222" font-size="3.8" font-family="Arial" font-weight="bold" letter-spacing="0.2">FIRE DEPT</text>
+      <text x="19" y="26" text-anchor="middle" fill="#8090B0" font-size="3.2" font-family="Arial">EST. 1871</text>
+    </svg>
+    <div class="header-text">
+      <h1>Crown Point Fire Department</h1>
+      <p>Official Credential Verification</p>
+    </div>
+  </div>
+  <div class="header-accent"></div>
+</header>
+
+<div class="container">
+  <div id="result">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p>Verifying credential…</p>
+    </div>
+  </div>
+
+  <div class="verify-footer">
+    <p>This verification is provided by the Crown Point Fire Department. Results reflect credential status at time of scan. For questions contact Administration at 219-662-3248.</p>
+  </div>
+</div>
+
+<script>
+  // ── Helpers ──────────────────────────────────────────────────────────
+  function parseDate(str) {
+    if (!str) return null;
+    const [m, d, y] = str.split('/');
+    return new Date(+y, +m - 1, +d);
+  }
+
+  function formatDate(str) {
+    if (!str) return '—';
+    const d = parseDate(str);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function isExpired(expiresStr) {
+    const exp = parseDate(expiresStr);
+    if (!exp) return false;
+    return exp < new Date();
+  }
+
+  // ── Render functions ─────────────────────────────────────────────────
+  function renderNotFound(cardId) {
+    return `
+      <div class="result-card">
+        <div class="status-banner notfound">
+          <div class="status-icon">⚠️</div>
+          <div class="status-text">
+            <div class="label">Verification Result</div>
+            <div class="value">Credential Not Found</div>
+          </div>
+        </div>
+        <div class="not-found-body">
+          <p>The credential <strong>${cardId || 'provided'}</strong> was not found in the Crown Point Fire Department registry.</p>
+          <p>This card may be invalid, fraudulent, or issued by another agency. Contact CPFD Administration to verify.</p>
+          <div class="contact-box">
+            <div class="contact-label">CPFD Administration</div>
+            <a href="tel:2196623248">219-662-3248</a>
+            <div class="contact-sub">Crown Point Fire Department · 116 N. East St · Crown Point, IN 46307</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderMember(cardId, m) {
+    const expired = isExpired(m.expires);
+    const status = m.status.toUpperCase();
+
+    let bannerClass, iconEmoji, statusLabel;
+    if (status === 'INACTIVE') {
+      bannerClass = 'inactive'; iconEmoji = '✕'; statusLabel = 'INACTIVE — Do Not Accept';
+    } else if (status === 'HONORABLY RETIRED') {
+      bannerClass = 'retired'; iconEmoji = '★'; statusLabel = 'Honorably Retired';
+    } else if (expired) {
+      bannerClass = 'expired'; iconEmoji = '⚠'; statusLabel = 'Credential Expired';
+    } else {
+      bannerClass = 'active'; iconEmoji = '✓'; statusLabel = 'Active Credential';
+    }
+
+    const photoUrl = `photos/${cardId}.jpg`;
+    const photoTag = `<img class="member-photo" src="${photoUrl}" alt="" onerror="this.style.display='none'">`;
+
+    const expiresClass = expired ? 'value expired-date' : 'value';
+
+    let retiredBlock = '';
+    if (status === 'HONORABLY RETIRED' && m.appointed && m.retired) {
+      retiredBlock = `
+        <div class="data-item">
+          <div class="label">Appointed</div>
+          <div class="value">${formatDate(m.appointed)}</div>
+        </div>
+        <div class="data-item">
+          <div class="label">Retired</div>
+          <div class="value">${formatDate(m.retired)}</div>
+        </div>`;
+      if (m.years_of_service) {
+        retiredBlock += `
+        <div class="data-item">
+          <div class="label">Years of Service</div>
+          <div class="value">${m.years_of_service}</div>
+        </div>`;
+      }
+    }
+
+    let datesBlock = '';
+    if (status !== 'HONORABLY RETIRED') {
+      datesBlock = `
+        <div class="data-item">
+          <div class="label">Issued</div>
+          <div class="value">${formatDate(m.issued)}</div>
+        </div>
+        <div class="data-item">
+          <div class="label">Expires</div>
+          <div class="${expiresClass}">${formatDate(m.expires)}${expired ? ' ⚠' : ''}</div>
+        </div>`;
+    }
+
+    let inactiveWarning = '';
+    if (status === 'INACTIVE') {
+      inactiveWarning = `
+        <div class="divider"></div>
+        <div style="padding: 0 20px 16px;">
+          <div class="contact-box" style="border-color: var(--red); background: var(--red-bg);">
+            <div class="contact-label" style="color: var(--red);">This credential has been deactivated</div>
+            <div style="font-size:13px; color: var(--red); margin-top:4px;">Contact CPFD Administration to verify</div>
+            <a href="tel:2196623248" style="font-size:17px; margin-top:6px;">219-662-3248</a>
+          </div>
+        </div>`;
+    }
+
+    let expiredWarning = '';
+    if (expired && status === 'ACTIVE') {
+      expiredWarning = `
+        <div class="divider"></div>
+        <div style="padding: 0 20px 16px;">
+          <div class="contact-box" style="border-color: #D97706; background: #FFF8EC;">
+            <div class="contact-label" style="color: #D97706;">This credential has expired</div>
+            <div style="font-size:13px; color: #92400E; margin-top:4px;">Contact CPFD Administration to verify current status</div>
+            <a href="tel:2196623248" style="font-size:17px; margin-top:6px; color: var(--navy);">219-662-3248</a>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="result-card">
+        <div class="status-banner ${bannerClass}">
+          <div class="status-icon">${iconEmoji}</div>
+          <div class="status-text">
+            <div class="label">Credential Status</div>
+            <div class="value">${statusLabel}</div>
+          </div>
+        </div>
+        <div class="member-info">
+          <div class="member-header">
+            ${photoTag}
+            <div class="member-name-block">
+              <div class="member-name">${m.name}</div>
+              <div class="member-rank">${m.rank}</div>
+              <div class="member-dept">Crown Point Fire Department</div>
+            </div>
+          </div>
+          <div class="data-grid">
+            <div class="data-item">
+              <div class="label">Badge</div>
+              <div class="value mono">${m.badge}</div>
+            </div>
+            <div class="data-item">
+              <div class="label">PSID</div>
+              <div class="value mono">${m.psid}</div>
+            </div>
+            ${datesBlock}
+            ${retiredBlock}
+          </div>
+        </div>
+        <div class="card-id-chip">
+          <span class="label">Card ID</span>
+          <span class="value">${cardId}</span>
+        </div>
+        ${inactiveWarning}
+        ${expiredWarning}
+      </div>`;
+  }
+
+  // ── Main ─────────────────────────────────────────────────────────────
+  async function verify() {
+    const params = new URLSearchParams(window.location.search);
+    const cardId = (params.get('id') || '').trim().toUpperCase();
+    const resultEl = document.getElementById('result');
+
+    if (!cardId) {
+      resultEl.innerHTML = renderNotFound('');
+      return;
+    }
+
+    try {
+      const res = await fetch('credentials.json?v=' + Date.now());
+      if (!res.ok) throw new Error('fetch failed');
+      const data = await res.json();
+      const member = data[cardId];
+      if (!member) {
+        resultEl.innerHTML = renderNotFound(cardId);
+      } else {
+        resultEl.innerHTML = renderMember(cardId, member);
+      }
+    } catch (e) {
+      resultEl.innerHTML = renderNotFound(cardId);
+    }
+  }
+
+  verify();
+</script>
+</body>
+</html>
